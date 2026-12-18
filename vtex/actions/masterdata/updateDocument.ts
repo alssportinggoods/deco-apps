@@ -4,9 +4,11 @@ import { parseCookie } from "../../utils/vtexId.ts";
 
 export interface Props {
   /**
-   * Unique identifier of the document to be created.
+   * Unique identifier of the document. Leave empty to match on the entity's
+   * unique fields instead (e.g. `email` on CL): the document is updated if one
+   * matches and created otherwise.
    */
-  id: string;
+  id?: string;
   acronym: string;
   data: Record<string, unknown>;
   createIfNotExists?: boolean;
@@ -28,24 +30,21 @@ const action = async (
   const { id, data, acronym, createIfNotExists, schema } = props;
   const { cookie } = parseCookie(req.headers, ctx.account);
 
-  const requestOptions = {
-    body: createIfNotExists ? { ...data, id } : data,
-    headers: {
-      accept: "application/json",
-      "content-type": "application/json",
-      cookie,
-    },
+  const headers = {
+    accept: "application/json",
+    "content-type": "application/json",
+    cookie,
   };
 
   const response =
-    await (createIfNotExists
+    await (createIfNotExists || !id
       ? vcs["PATCH /api/dataentities/:acronym/documents"](
         schema ? { acronym, _schema: schema } : { acronym },
-        requestOptions,
+        { body: id ? { ...data, id } : data, headers },
       )
       : vcs["PATCH /api/dataentities/:acronym/documents/:id"](
         schema ? { acronym, id, _schema: schema } : { acronym, id },
-        requestOptions,
+        { body: data, headers },
       ));
 
   if (response.headers.get("content-type")?.includes("application/json")) {
